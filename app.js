@@ -7,7 +7,19 @@ import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where,
   orderBy, limit, onSnapshot, serverTimestamp, writeBatch, arrayUnion, arrayRemove, deleteField
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig } from "./firebase-config.js?v=5";
+
+// لو المتصفح جاب نسخة قديمة من الصفحة مع كود جديد: حمّل الصفحة من جديد مرة وحدة
+if (!document.querySelector("#prioBtn")) {
+  try {
+    if (!sessionStorage.getItem("qaimaReload")) {
+      sessionStorage.setItem("qaimaReload", "1");
+      location.replace(location.pathname + "?r=" + Date.now());
+    }
+  } catch { location.replace(location.pathname + "?r=" + Date.now()); }
+  throw new Error("stale page, reloading");
+}
+try { sessionStorage.removeItem("qaimaReload"); } catch {}
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
