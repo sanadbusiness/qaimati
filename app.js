@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, sendPasswordResetEmail
+  signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where,
@@ -64,7 +64,7 @@ const errText = (e) => ({
   "auth/too-many-requests": "محاولات كثيرة، انتظر شوي وجرب",
   "auth/network-request-failed": "تأكد من الإنترنت",
   "permission-denied": "ما عندك صلاحية لهذي العملية"
-}[e?.code] || "صار خطأ، جرّب مرة ثانية");
+}[e?.code] || `صار خطأ، جرّب مرة ثانية (${e?.code || e?.message || "?"})`);
 
 /* ---------------- state ---------------- */
 const S = {
@@ -102,15 +102,29 @@ $("#authForm").addEventListener("submit", async (e) => {
   finally { btn.disabled = false; }
 });
 
+// متصفحات داخل التطبيقات (واتساب، انستقرام، سناب...) ما تدعم تسجيل Google
+const UA = navigator.userAgent || "";
+const isIOS = /iPhone|iPad|iPod/i.test(UA);
+const inAppBrowser = /WhatsApp|FBAN|FBAV|Instagram|Snapchat|Line\/|TikTok|; wv\)/i.test(UA) || (isIOS && !/Safari/i.test(UA));
+if (inAppBrowser) {
+  const note = document.createElement("div");
+  note.className = "status wait";
+  note.innerHTML = `<span>📱 أنت فاتح الموقع من داخل تطبيق. عشان الدخول بـ Google يشتغل افتحه في <b>${isIOS ? "Safari" : "Chrome"}</b>: اضغط على ⋯ أو زر المشاركة ← "فتح في المتصفح". أو ادخل بالإيميل تحت.</span>
+  <button type="button" class="btn" id="copyLink">نسخ الرابط</button>`;
+  $("#googleBtn").before(note);
+  $("#copyLink").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(location.href); toast("انسخ الرابط، الصقه في المتصفح"); } catch { toast(location.href); }
+  });
+}
+
 $("#googleBtn").addEventListener("click", async () => {
   showErr($("#authErr"), "");
+  if (inAppBrowser) return showErr($("#authErr"), `الدخول بـ Google ما يشتغل داخل هذا التطبيق. افتح الرابط في ${isIOS ? "Safari" : "Chrome"}، أو ادخل بالإيميل.`);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   try { await signInWithPopup(auth, provider); }
   catch (err) {
-    if (err?.code === "auth/popup-blocked" || err?.code === "auth/operation-not-supported-in-this-environment") {
-      return signInWithRedirect(auth, provider);
-    }
+    if (err?.code === "auth/popup-blocked") return showErr($("#authErr"), "المتصفح منع نافذة Google. اسمح بالنوافذ المنبثقة وجرّب مرة ثانية.");
     if (err?.code !== "auth/popup-closed-by-user" && err?.code !== "auth/cancelled-popup-request") showErr($("#authErr"), errText(err));
   }
 });
@@ -131,8 +145,8 @@ $$("[data-act=logout]").forEach((b) => b.addEventListener("click", () => { close
 onAuthStateChanged(auth, (user) => startSession(user));
 
 async function startSession(user) {
-  [S.unsubHouses, S.unsubItems, S.unsubTrips].forEach((f) => f && f());
-  S.unsubHouses = S.unsubItems = S.unsubTrips = null;
+  [S.unsubHouses, S.unsubItems, S.unsubTrips, S.unsubReqs, S.unsubPending].forEach((f) => f && f());
+  S.unsubHouses = S.unsubItems = S.unsubTrips = S.unsubReqs = S.unsubPending = null;
   S.user = user; S.house = null; S.items = []; S.trips = []; S.profile = null;
   if (!user) { show("#authView"); return; }
   try {
@@ -156,7 +170,6 @@ function suggestUsername(user) {
 function enterApp() {
   $("#meName").textContent = S.profile.name;
   $("#hvName").textContent = S.profile.name;
-  $("#hvUser").textContent = S.profile.username;
   $("#hmMyUser").textContent = S.profile.username;
   watchHouses();
 }
@@ -183,11 +196,23 @@ $("#setupForm").addEventListener("submit", async (e) => {
 });
 
 /* ================= HOUSES ================= */
+const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => CODE_ABC[n % CODE_ABC.length]).join("");
+const cleanCode = (c) => c.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+const isOwner = (h = S.house) => h && h.ownerUid === S.user?.uid;
+
 function watchHouses() {
   const q = query(collection(db, "houses"), where("members", "array-contains", S.user.uid));
   S.unsubHouses = onSnapshot(q, (snap) => {
     S.houses = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (!S.houses.length) { S.house = null; renderHouseView(); show("#houseView"); return; }
+    // طلب انضمام انقبل؟
+    if (S.profile.pendingJoin && S.houses.some((h) => h.id === S.profile.pendingJoin.hid)) {
+      const hid = S.profile.pendingJoin.hid;
+      clearPending();
+      S.house = null; S.profile.activeHouse = hid;
+      toast("انقبل طلبك 🎉 أهلاً فيك في البيت");
+    }
+    if (!S.houses.length) { S.house = null; stopHouseSubs(); renderPending(); show("#houseView"); return; }
     const wanted = S.house?.id || S.profile.activeHouse;
     const next = S.houses.find((h) => h.id === wanted) || S.houses[0];
     const changed = next.id !== S.house?.id;
@@ -196,28 +221,47 @@ function watchHouses() {
     if (changed) selectHouse(next.id);
     show("#appView");
   }, (e) => { console.error(e); toast(errText(e)); });
+  watchPending();
 }
 
 function houseRow(h) {
   const n = (h.members || []).length;
   return `<button type="button" class="house-item ${S.house?.id === h.id ? "current" : ""}" data-house="${esc(h.id)}">
-    <span><b>${esc(h.name)}</b><br><small>${n} ${n === 1 ? "فرد" : "أفراد"}</small></span><span>${S.house?.id === h.id ? "✓" : "‹"}</span></button>`;
-}
-function renderHouseView() {
-  $("#hvList").innerHTML = S.houses.map(houseRow).join("");
+    <span><b>${esc(h.name)}</b><br><small>${n} ${n === 1 ? "فرد" : "أفراد"}${h.ownerUid === S.user.uid ? " · أنت صاحبه" : ""}</small></span><span>${S.house?.id === h.id ? "✓" : "‹"}</span></button>`;
 }
 
 async function createHouse(name) {
-  const ref = await addDoc(collection(db, "houses"), {
-    name: name.trim(), ownerUid: S.user.uid, members: [S.user.uid],
-    memberNames: { [S.user.uid]: S.profile.name }, memberUsers: { [S.user.uid]: S.profile.username },
-    createdAt: serverTimestamp()
-  });
-  await updateDoc(doc(db, "users", S.user.uid), { activeHouse: ref.id }).catch(() => {});
-  S.profile.activeHouse = ref.id;
-  S.house = { id: ref.id };
-  return ref.id;
+  const hid = doc(collection(db, "houses")).id;
+  for (let i = 0; i < 4; i++) {
+    const code = newCode();
+    const b = writeBatch(db);
+    b.set(doc(db, "houses", hid), {
+      name: name.trim(), code, ownerUid: S.user.uid, members: [S.user.uid],
+      memberNames: { [S.user.uid]: S.profile.name }, memberUsers: { [S.user.uid]: S.profile.username },
+      createdAt: serverTimestamp()
+    });
+    b.set(doc(db, "houseCodes", code), { hid, name: name.trim(), ownerUid: S.user.uid });
+    try { await b.commit(); break; }
+    catch (err) { if (i === 3 || err?.code !== "permission-denied") throw err; } // الرمز مأخوذ؟ جرّب رمز ثاني
+  }
+  await updateDoc(doc(db, "users", S.user.uid), { activeHouse: hid }).catch(() => {});
+  S.profile.activeHouse = hid;
+  S.house = { id: hid };
+  return hid;
 }
+
+// بيوت قديمة بدون رمز: صاحب البيت يولّد لها رمز
+async function ensureCode(h) {
+  if (!h || h.code || !isOwner(h)) return;
+  for (let i = 0; i < 4; i++) {
+    const code = newCode();
+    const b = writeBatch(db);
+    b.set(doc(db, "houseCodes", code), { hid: h.id, name: h.name, ownerUid: S.user.uid });
+    b.update(doc(db, "houses", h.id), { code });
+    try { await b.commit(); return; } catch (err) { console.error(err); }
+  }
+}
+
 $("#newHouseForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   try { await createHouse($("#newHouseName").value); $("#newHouseName").value = ""; }
@@ -225,7 +269,7 @@ $("#newHouseForm").addEventListener("submit", async (e) => {
 });
 $("#hmNewHouse").addEventListener("submit", async (e) => {
   e.preventDefault();
-  try { const id = await createHouse($("#hmNewName").value); $("#hmNewName").value = ""; selectHouse(id); closeModals(); toast("تم إنشاء البيت"); }
+  try { const id = await createHouse($("#hmNewName").value); $("#hmNewName").value = ""; closeModals(); toast("تم إنشاء البيت"); S.house = null; S.profile.activeHouse = id; }
   catch (err) { toast(errText(err)); }
 });
 
@@ -236,16 +280,20 @@ document.addEventListener("click", (e) => {
   closeModals();
 });
 
+function stopHouseSubs() {
+  [S.unsubItems, S.unsubTrips, S.unsubReqs].forEach((f) => f && f());
+  S.unsubItems = S.unsubTrips = S.unsubReqs = null;
+}
+
 function selectHouse(id) {
   const h = S.houses.find((x) => x.id === id);
   if (!h) return;
   S.house = h;
   S.profile.activeHouse = id;
   updateDoc(doc(db, "users", S.user.uid), { activeHouse: id }).catch(() => {});
+  stopHouseSubs();
+  S.items = []; S.trips = []; S.requests = [];
   renderHouseInfo();
-  S.unsubItems && S.unsubItems();
-  S.unsubTrips && S.unsubTrips();
-  S.items = []; S.trips = [];
   S.unsubItems = onSnapshot(collection(db, "houses", id, "items"), (snap) => {
     S.items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderList(); renderShop(); renderSuggestions();
@@ -254,41 +302,157 @@ function selectHouse(id) {
     S.trips = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderDone(); renderMoney(); renderSuggestions();
   }, (e) => console.error(e));
+  if (isOwner(h)) {
+    ensureCode(h);
+    S.unsubReqs = onSnapshot(query(collection(db, "houses", id, "requests"), where("status", "==", "pending")), (snap) => {
+      S.requests = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderRequests();
+    }, (e) => console.error(e));
+  }
+  renderRequests();
   show("#appView");
 }
 
 function renderHouseInfo() {
   const h = S.house; if (!h || !h.name) return;
+  const owner = isOwner(h);
   $("#houseName").textContent = h.name;
   $("#hmName").value = h.name;
+  $("#hmCode").textContent = h.code || (owner ? "…" : "—");
+  $("#hmCopy").hidden = !h.code;
   $("#hmMembers").innerHTML = (h.members || []).map((uid) => `
-    <div class="member"><span><b>${esc(h.memberNames?.[uid] || "؟")}</b> <small dir="ltr">@${esc(h.memberUsers?.[uid] || "")}</small></span>
-    <small>${uid === h.ownerUid ? "المنشئ" : ""}${uid === S.user.uid ? " (أنت)" : ""}</small></div>`).join("");
+    <div class="member"><span><b>${esc(h.memberNames?.[uid] || "؟")}</b> <small dir="ltr">@${esc(h.memberUsers?.[uid] || "")}</small>
+    <small>${uid === h.ownerUid ? " · صاحب البيت" : ""}${uid === S.user.uid ? " (أنت)" : ""}</small></span>
+    ${owner && uid !== S.user.uid ? `<div class="acts"><button type="button" class="btn ghost danger" data-kick="${esc(uid)}">إزالة</button></div>` : ""}</div>`).join("");
   $("#hmHouses").innerHTML = S.houses.map(houseRow).join("");
+  $("#leaveHouse").hidden = owner;
+  renderRequests();
 }
 const memberName = (uid) => S.house?.memberNames?.[uid] || "أحد";
 
-$("#houseBtn").addEventListener("click", () => { showErr($("#hmErr"), ""); renderHouseInfo(); openModal("#houseModal"); });
+function renderRequests() {
+  const reqs = isOwner() ? (S.requests || []) : [];
+  $("#reqBadge").hidden = !reqs.length;
+  $("#reqBadge").textContent = reqs.length;
+  $("#hmReqWrap").hidden = !reqs.length;
+  $("#hmRequests").innerHTML = reqs.map((r) => `
+    <div class="member"><span><b>${esc(r.name)}</b> <small dir="ltr">@${esc(r.username)}</small></span>
+    <div class="acts"><button type="button" class="btn ok" data-accept="${esc(r.id)}">قبول</button>
+    <button type="button" class="btn ghost danger" data-reject="${esc(r.id)}">رفض</button></div></div>`).join("");
+  if (reqs.length && !S.seenReqs?.has(reqs.map((r) => r.id).join())) {
+    S.seenReqs = new Set([reqs.map((r) => r.id).join()]);
+    toast(`${reqs[reqs.length - 1].name} يبي ينضم للبيت`, "عرض", () => { renderHouseInfo(); openModal("#houseModal"); });
+  }
+}
+
+$("#hmRequests").addEventListener("click", async (e) => {
+  const a = e.target.closest("[data-accept]"), r = e.target.closest("[data-reject]");
+  if (!a && !r) return;
+  const uid = (a || r).dataset.accept || (a || r).dataset.reject;
+  const req = (S.requests || []).find((x) => x.id === uid); if (!req) return;
+  const hid = S.house.id;
+  try {
+    if (a) {
+      const b = writeBatch(db);
+      b.update(doc(db, "houses", hid), { members: arrayUnion(uid), [`memberNames.${uid}`]: req.name || req.username, [`memberUsers.${uid}`]: req.username || "" });
+      b.delete(doc(db, "houses", hid, "requests", uid));
+      await b.commit();
+      toast(`انضم ${req.name} للبيت 🎉`);
+    } else {
+      await updateDoc(doc(db, "houses", hid, "requests", uid), { status: "rejected" });
+      toast(`رفضت طلب ${req.name}`);
+    }
+  } catch (err) { toast(errText(err)); }
+});
+
+$("#hmMembers").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-kick]"); if (!b) return;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "متأكد؟"; setTimeout(() => { delete b.dataset.sure; b.textContent = "إزالة"; }, 3000); return; }
+  const uid = b.dataset.kick;
+  try {
+    await updateDoc(doc(db, "houses", S.house.id), { members: arrayRemove(uid), [`memberNames.${uid}`]: deleteField(), [`memberUsers.${uid}`]: deleteField() });
+    toast("تمت الإزالة");
+  } catch (err) { toast(errText(err)); }
+});
+
+$("#hmCopy").addEventListener("click", async () => {
+  const code = S.house?.code; if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast(`انسخ الرمز ${code}`); }
+  catch { toast(`الرمز: ${code}`); }
+});
+
+/* --- طلب انضمام --- */
+async function sendJoin(raw, errEl) {
+  const code = cleanCode(raw);
+  showErr(errEl, "");
+  if (code.length < 4) return showErr(errEl, "اكتب رمز البيت صح");
+  try {
+    const snap = await getDoc(doc(db, "houseCodes", code));
+    if (!snap.exists()) return showErr(errEl, "ما لقيت بيت بهذا الرمز، تأكد منه");
+    const { hid, name } = snap.data();
+    if (S.houses.some((h) => h.id === hid)) return showErr(errEl, "أنت أصلاً في هذا البيت");
+    await setDoc(doc(db, "houses", hid, "requests", S.user.uid), {
+      uid: S.user.uid, name: S.profile.name, username: S.profile.username, status: "pending", at: Date.now()
+    });
+    const pj = { hid, code, name, at: Date.now() };
+    await updateDoc(doc(db, "users", S.user.uid), { pendingJoin: pj });
+    S.profile.pendingJoin = pj;
+    watchPending();
+    return true;
+  } catch (err) { console.error(err); showErr(errEl, errText(err)); }
+}
+$("#joinForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (await sendJoin($("#joinCode").value, $("#joinErr"))) $("#joinCode").value = "";
+});
+$("#hmJoinForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (await sendJoin($("#hmJoinCode").value, $("#hmErr"))) { $("#hmJoinCode").value = ""; toast("انرسل طلبك، انتظر موافقة صاحب البيت"); }
+});
+
+function watchPending() {
+  S.unsubPending && S.unsubPending();
+  S.unsubPending = null; S.pendingStatus = null;
+  const pj = S.profile?.pendingJoin;
+  if (!pj) { renderPending(); return; }
+  S.unsubPending = onSnapshot(doc(db, "houses", pj.hid, "requests", S.user.uid), (snap) => {
+    if (snap.exists()) S.pendingStatus = snap.data().status;
+    else if (!S.houses.some((h) => h.id === pj.hid)) { S.pendingStatus = "gone"; }
+    renderPending();
+  }, (e) => { console.error(e); });
+}
+function renderPending() {
+  const pj = S.profile?.pendingJoin;
+  let html = "";
+  if (pj && S.pendingStatus === "pending")
+    html = `<div class="status wait"><span>⏳ طلبك للانضمام إلى <b>${esc(pj.name)}</b> بانتظار موافقة صاحب البيت</span><button type="button" class="btn ghost" data-cancel-join>إلغاء</button></div>`;
+  else if (pj && (S.pendingStatus === "rejected" || S.pendingStatus === "gone"))
+    html = `<div class="status no"><span>❌ ما انقبل طلبك للانضمام إلى <b>${esc(pj.name)}</b></span><button type="button" class="btn ghost" data-cancel-join>تمام</button></div>`;
+  $("#hvPending").innerHTML = html;
+  $("#hmPending").innerHTML = html;
+}
+async function clearPending() {
+  S.unsubPending && S.unsubPending(); S.unsubPending = null;
+  S.profile.pendingJoin = null; S.pendingStatus = null;
+  renderPending();
+  await updateDoc(doc(db, "users", S.user.uid), { pendingJoin: deleteField() }).catch(() => {});
+}
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("[data-cancel-join]")) return;
+  const pj = S.profile?.pendingJoin;
+  if (pj) await deleteDoc(doc(db, "houses", pj.hid, "requests", S.user.uid)).catch(() => {});
+  clearPending();
+});
+
+$("#houseBtn").addEventListener("click", () => { showErr($("#hmErr"), ""); renderHouseInfo(); renderPending(); openModal("#houseModal"); });
 $("#hmRename").addEventListener("click", async () => {
   const name = $("#hmName").value.trim(); if (!name) return;
-  try { await updateDoc(doc(db, "houses", S.house.id), { name }); toast("تم الحفظ"); } catch (e) { toast(errText(e)); }
-});
-$("#addMemberForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const u = cleanUser($("#memberUser").value);
-  showErr($("#hmErr"), "");
-  if (!validUser(u)) return showErr($("#hmErr"), "اكتب اسم المستخدم بالإنجليزي زي ما سجّل فيه");
   try {
-    const snap = await getDoc(doc(db, "usernames", u));
-    if (!snap.exists()) return showErr($("#hmErr"), "ما لقيت أحد بهذا الاسم. تأكد إنه سوّى حساب أول.");
-    const { uid, name } = snap.data();
-    if (S.house.members.includes(uid)) return showErr($("#hmErr"), "موجود في البيت من قبل");
-    await updateDoc(doc(db, "houses", S.house.id), {
-      members: arrayUnion(uid), [`memberNames.${uid}`]: name || u, [`memberUsers.${uid}`]: u
-    });
-    $("#memberUser").value = "";
-    toast(`تمت إضافة ${name || u} للبيت 🎉`);
-  } catch (err) { showErr($("#hmErr"), errText(err)); }
+    const b = writeBatch(db);
+    b.update(doc(db, "houses", S.house.id), { name });
+    if (isOwner() && S.house.code) b.update(doc(db, "houseCodes", S.house.code), { name });
+    await b.commit(); toast("تم الحفظ");
+  } catch (e) { toast(errText(e)); }
 });
 $("#leaveHouse").addEventListener("click", async (e) => {
   const b = e.currentTarget;

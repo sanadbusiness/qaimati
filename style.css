@@ -157,3 +157,16 @@ main{max-width:760px;margin:0 auto;padding:0 14px calc(96px + env(safe-area-inse
 .btn.google{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--card);border:1.5px solid var(--line);color:var(--ink)}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0 12px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.choice{border:1.5px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.choice h3{font-size:17px;margin-bottom:2px}
+.code-in{text-transform:uppercase;letter-spacing:3px;font-weight:700;text-align:center}
+.code-box{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border-radius:14px;padding:12px 14px;margin-top:6px}
+.code-box small{display:block;color:var(--muted);font-size:13px}
+.code-box b{font-size:26px;letter-spacing:4px;color:var(--green-2)}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--lime);color:#173d28;font-size:12px;font-weight:800}
+.status{border-radius:14px;padding:12px 14px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.status.wait{background:color-mix(in srgb,var(--normal) 16%,var(--card))}
+.status.no{background:color-mix(in srgb,var(--urgent) 12%,var(--card))}
+.member .acts{display:flex;gap:6px}
+.member .acts .btn{min-height:36px;padding:6px 12px;font-size:14px}
+.btn.ok{background:var(--green-2);color:#fff}

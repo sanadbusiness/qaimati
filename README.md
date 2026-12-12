@@ -31,7 +31,7 @@ HTML + CSS + JavaScript عادي، والبيانات في Firebase (Auth + Fire
 
 ### 3) الاستخدام
 1. كل شخص يفتح الرابط ← **الدخول بحساب Google** (أو حساب جديد بالإيميل) ← أول مرة يختار اسمه واسم مستخدم (إنجليزي صغير).
-2. واحد بس ينشئ البيت، وبعدين من زر اسم البيت فوق ← **إضافة فرد** ← يكتب اسم مستخدم الثاني.
+2. واحد ينشئ البيت، ويلقى **رمز البيت** (٦ حروف) في زر اسم البيت فوق. الباقين يختارون **الانضمام لبيت** ويكتبون الرمز، وصاحب البيت يقبل أو يرفض الطلب.
 3. من الجوال: Safari ← مشاركة ← **إضافة إلى الشاشة الرئيسية** (أو Chrome ← ⋮ ← تثبيت التطبيق).
 
 كل بيت منفصل تماماً — أخت زوجتك وزوجها يسوون بيتهم الخاص وما يشوفون قائمتكم.
@@ -41,7 +41,9 @@ HTML + CSS + JavaScript عادي، والبيانات في Firebase (Auth + Fire
 ```
 usernames/{username}         → { uid, name }
 users/{uid}                  → { username, name, activeHouse }
-houses/{houseId}             → { name, ownerUid, members[], memberNames{}, memberUsers{} }
+houseCodes/{CODE}            → { hid, name, ownerUid }
+houses/{houseId}             → { name, code, ownerUid, members[], memberNames{}, memberUsers{} }
+  requests/{uid}             → { uid, name, username, status: pending|rejected }
   items/{itemId}             → { name, qty, note, priority, status: pending|cart, addedBy, price? }
   trips/{tripId}             → { date, month: "2026-12", store, total, items[], by, hasReceipt }
   receipts/{tripId}          → { data: "data:image/jpeg;base64,..." }   (أقل من ~650KB)

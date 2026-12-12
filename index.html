@@ -75,27 +75,40 @@
   </div>
 </section>
 
-<!-- ================= إنشاء / اختيار بيت ================= -->
+<!-- ================= إنشاء / الانضمام لبيت ================= -->
 <section id="houseView" class="auth" hidden>
   <div class="auth-card">
     <div class="auth-head">
       <div class="logo-big">🏠</div>
       <h1>أهلاً <span id="hvName"></span></h1>
-      <p>اسم المستخدم حقك: <b dir="ltr" id="hvUser"></b><br>أعطه لزوجتك عشان تضيفك لبيتها، أو أنشئ بيت جديد وأضفها.</p>
+      <p>وش تبي تسوي؟</p>
     </div>
-    <div id="hvList" class="house-list"></div>
-    <form id="newHouseForm" class="row-form">
-      <input id="newHouseName" required placeholder="اسم البيت (مثال: بيت عبدالرحمن)">
-      <button class="btn primary" type="submit">إنشاء بيت</button>
-    </form>
-    <button class="btn ghost" data-act="logout" type="button">تسجيل خروج</button>
+    <div id="hvPending"></div>
+    <div class="choice">
+      <h3>🔑 الانضمام لبيت موجود</h3>
+      <p class="hint">اطلب <b>رمز البيت</b> من صاحبه، واكتبه هنا. بيوصله طلبك ويقبله.</p>
+      <form id="joinForm" class="row-form">
+        <input id="joinCode" required dir="ltr" class="code-in" maxlength="8" placeholder="K7M2QX" autocomplete="off">
+        <button class="btn primary" type="submit">إرسال طلب</button>
+      </form>
+      <p id="joinErr" class="err" hidden></p>
+    </div>
+    <div class="choice">
+      <h3>➕ إنشاء بيت جديد</h3>
+      <p class="hint">تصير صاحب البيت، وتعطي أهلك الرمز عشان يطلبون الانضمام.</p>
+      <form id="newHouseForm" class="row-form">
+        <input id="newHouseName" required placeholder="اسم البيت (مثال: بيت عبدالرحمن)">
+        <button class="btn" type="submit">إنشاء</button>
+      </form>
+    </div>
+    <button class="btn ghost" data-act="logout" type="button" style="width:100%">تسجيل خروج</button>
   </div>
 </section>
 
 <!-- ================= التطبيق ================= -->
 <div id="appView" hidden>
   <header class="top">
-    <button class="house-btn" id="houseBtn" type="button"><span id="houseName">البيت</span> <span class="chev">▾</span></button>
+    <button class="house-btn" id="houseBtn" type="button"><span id="houseName">البيت</span> <span class="badge" id="reqBadge" hidden>0</span> <span class="chev">▾</span></button>
     <div class="top-right">
       <span class="me" id="meName"></span>
     </div>
@@ -187,23 +200,38 @@
 <div class="modal" id="houseModal" hidden>
   <div class="sheet">
     <div class="sheet-head"><h3>البيت</h3><button class="icon-btn" data-close type="button">✕</button></div>
-    <label>اسم البيت
-      <div class="row-form"><input id="hmName"><button class="btn" id="hmRename" type="button">حفظ</button></div>
-    </label>
+
+    <div class="code-box" id="hmCodeBox">
+      <div><small>رمز البيت</small><b id="hmCode" dir="ltr">—</b></div>
+      <button class="btn" id="hmCopy" type="button">نسخ</button>
+    </div>
+    <p class="hint">أعطِ الرمز لأي أحد تبيه ينضم، وبيوصلك طلبه هنا.</p>
+
+    <div id="hmReqWrap" hidden>
+      <h4>طلبات الانضمام</h4>
+      <div id="hmRequests" class="members"></div>
+    </div>
+
     <h4>أفراد البيت</h4>
     <div id="hmMembers" class="members"></div>
-    <form id="addMemberForm" class="row-form">
-      <input id="memberUser" required dir="ltr" placeholder="اسم المستخدم">
-      <button class="btn primary" type="submit">إضافة فرد</button>
-    </form>
-    <p class="hint">اسم المستخدم حقك: <b dir="ltr" id="hmMyUser"></b></p>
+
+    <label id="hmNameWrap">اسم البيت
+      <div class="row-form"><input id="hmName"><button class="btn" id="hmRename" type="button">حفظ</button></div>
+    </label>
     <p id="hmErr" class="err" hidden></p>
+
     <h4>بيوتي</h4>
     <div id="hmHouses" class="house-list"></div>
+    <div id="hmPending"></div>
+    <form id="hmJoinForm" class="row-form">
+      <input id="hmJoinCode" required dir="ltr" class="code-in" maxlength="8" placeholder="رمز بيت" autocomplete="off">
+      <button class="btn" type="submit">طلب انضمام</button>
+    </form>
     <form id="hmNewHouse" class="row-form">
-      <input id="hmNewName" required placeholder="بيت جديد">
+      <input id="hmNewName" required placeholder="اسم بيت جديد">
       <button class="btn" type="submit">إنشاء</button>
     </form>
+    <p class="hint">اسم المستخدم حقك: <b dir="ltr" id="hmMyUser"></b></p>
     <div class="sheet-foot">
       <button class="btn ghost danger" id="leaveHouse" type="button">مغادرة هذا البيت</button>
       <button class="btn ghost" data-act="logout" type="button">تسجيل خروج</button>

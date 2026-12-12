@@ -1,6 +1,6 @@
 // Service worker بسيط: يخلّي الموقع قابل للتثبيت على الجوال ويفتح بسرعة.
 // البيانات نفسها تجي من Firebase مباشرة.
-const CACHE = "qaima-v2";
+const CACHE = "qaima-v3";
 const FILES = ["./", "index.html", "style.css", "app.js", "firebase-config.js", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", (e) => {
