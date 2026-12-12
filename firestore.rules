@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMember(hid) {
+      return signedIn() && request.auth.uid in get(/databases/$(database)/documents/houses/$(hid)).data.members;
+    }
+
+    // اسم المستخدم ← uid (للبحث عند إضافة فرد للبيت)
+    match /usernames/{username} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+                    && request.resource.data.uid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // ملف كل مستخدم: هو بس يكتب فيه
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // البيوت: يشوفها ويعدلها أفرادها بس
+    match /houses/{hid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+      // أي فرد يقدر يضيف أفراد / يغيّر الاسم / يغادر — لكن ما يغيّر المنشئ
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+
+      match /items/{itemId}       { allow read, write: if isMember(hid); }
+      match /trips/{tripId}       { allow read, write: if isMember(hid); }
+      match /receipts/{receiptId} { allow read, write: if isMember(hid); }
+    }
+  }
+}

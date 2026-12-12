@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5c3d">
+<title>قائمة المشتريات</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="قائمتنا">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- شاشة التحميل -->
+<div id="splash" class="splash"><div class="logo-big">🛒</div><p>جاري التحميل…</p></div>
+
+<!-- ================= شاشة الدخول ================= -->
+<section id="authView" class="auth" hidden>
+  <div class="auth-card">
+    <div class="auth-head">
+      <div class="logo-big">🛒</div>
+      <h1>قائمة المشتريات</h1>
+      <p>قائمة واحدة للبيت كله… خلاص ما في "ما شفت الواتساب" 😄</p>
+    </div>
+    <button type="button" class="btn google big" id="googleBtn">
+      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      الدخول بحساب Google
+    </button>
+    <div class="or"><span>أو بالإيميل</span></div>
+    <div class="seg" role="tablist">
+      <button type="button" class="seg-btn active" data-auth="login">تسجيل الدخول</button>
+      <button type="button" class="seg-btn" data-auth="register">حساب جديد</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <label>الإيميل
+        <input id="authEmail" name="email" type="email" required autocomplete="email" dir="ltr" placeholder="name@example.com">
+      </label>
+      <label>كلمة المرور
+        <input id="authPass" name="password" type="password" required minlength="6" autocomplete="current-password" dir="ltr">
+      </label>
+      <p id="authErr" class="err" hidden></p>
+      <p id="authOk" class="hint" hidden></p>
+      <button class="btn primary big" id="authBtn" type="submit">دخول</button>
+      <button class="btn ghost" id="forgotBtn" type="button" style="width:100%">نسيت كلمة المرور؟</button>
+    </form>
+  </div>
+</section>
+
+<!-- ================= اختيار اسم المستخدم (أول مرة) ================= -->
+<section id="setupView" class="auth" hidden>
+  <div class="auth-card">
+    <div class="auth-head">
+      <div class="logo-big">👋</div>
+      <h1>خطوة أخيرة</h1>
+      <p>اختر اسم مستخدم عشان أهلك يقدرون يضيفونك لبيتهم.</p>
+    </div>
+    <form id="setupForm">
+      <label>اسمك اللي يظهر للبقية
+        <input id="setupName" required placeholder="مثال: عبدالرحمن">
+      </label>
+      <label>اسم المستخدم
+        <input id="setupUser" required dir="ltr" placeholder="مثال: silkrose" autocomplete="username">
+      </label>
+      <p class="hint">حروف إنجليزية صغيرة وأرقام و _ فقط (٣–٢٠ حرف). ما يتغير بعدين.</p>
+      <p id="setupErr" class="err" hidden></p>
+      <button class="btn primary big" id="setupBtn" type="submit">متابعة</button>
+      <button class="btn ghost" data-act="logout" type="button" style="width:100%">تسجيل خروج</button>
+    </form>
+  </div>
+</section>
+
+<!-- ================= إنشاء / اختيار بيت ================= -->
+<section id="houseView" class="auth" hidden>
+  <div class="auth-card">
+    <div class="auth-head">
+      <div class="logo-big">🏠</div>
+      <h1>أهلاً <span id="hvName"></span></h1>
+      <p>اسم المستخدم حقك: <b dir="ltr" id="hvUser"></b><br>أعطه لزوجتك عشان تضيفك لبيتها، أو أنشئ بيت جديد وأضفها.</p>
+    </div>
+    <div id="hvList" class="house-list"></div>
+    <form id="newHouseForm" class="row-form">
+      <input id="newHouseName" required placeholder="اسم البيت (مثال: بيت عبدالرحمن)">
+      <button class="btn primary" type="submit">إنشاء بيت</button>
+    </form>
+    <button class="btn ghost" data-act="logout" type="button">تسجيل خروج</button>
+  </div>
+</section>
+
+<!-- ================= التطبيق ================= -->
+<div id="appView" hidden>
+  <header class="top">
+    <button class="house-btn" id="houseBtn" type="button"><span id="houseName">البيت</span> <span class="chev">▾</span></button>
+    <div class="top-right">
+      <span class="me" id="meName"></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== القائمة ===== -->
+    <section class="tab" id="tab-list">
+      <div class="hero">
+        <div>
+          <h2>المطلوب للبيت</h2>
+          <p id="listSummary">—</p>
+        </div>
+        <button class="btn shop" id="goShop" type="button">🛍️ وضع السوق</button>
+      </div>
+
+      <form id="addForm" class="add-card">
+        <div class="add-row">
+          <input id="itemName" required placeholder="وش نحتاج؟ مثال: حليب" autocomplete="off" list="suggestions">
+          <input id="itemQty" placeholder="الكمية" class="qty">
+        </div>
+        <datalist id="suggestions"></datalist>
+        <div class="prio-pick" id="prioPick">
+          <button type="button" data-p="urgent" class="chip p-urgent">🔴 ضروري</button>
+          <button type="button" data-p="normal" class="chip p-normal on">🟡 عادي</button>
+          <button type="button" data-p="low" class="chip p-low">🟢 لو تيسر</button>
+        </div>
+        <div class="add-row">
+          <input id="itemNote" placeholder="ملاحظة (اختياري): النوع، الماركة…">
+          <button class="btn primary" type="submit">إضافة</button>
+        </div>
+      </form>
+
+      <div id="listWrap"></div>
+    </section>
+
+    <!-- ===== وضع السوق ===== -->
+    <section class="tab" id="tab-shop" hidden>
+      <div class="hero shop-hero">
+        <div>
+          <h2>أنت في السوق 🛒</h2>
+          <p id="shopSummary">—</p>
+        </div>
+        <button class="btn light" id="finishShop" type="button">✅ إنهاء التسوق</button>
+      </div>
+      <p class="tip">اضغط على الصنف أول ما تحطه في العربية. تقدر تكتب سعره بعدها.</p>
+      <div id="shopWrap"></div>
+      <h3 class="sec-title" id="cartTitle" hidden>في العربية</h3>
+      <div id="cartWrap"></div>
+    </section>
+
+    <!-- ===== تم الشراء ===== -->
+    <section class="tab" id="tab-done" hidden>
+      <div class="hero">
+        <div><h2>تم الشراء</h2><p>كل مشاوير السوق والفواتير</p></div>
+      </div>
+      <div id="doneWrap"></div>
+    </section>
+
+    <!-- ===== المصاريف ===== -->
+    <section class="tab" id="tab-money" hidden>
+      <div class="hero money-hero">
+        <div class="month-nav">
+          <button class="icon-btn" id="mPrev" type="button" aria-label="الشهر السابق">›</button>
+          <h2 id="mLabel">—</h2>
+          <button class="icon-btn" id="mNext" type="button" aria-label="الشهر التالي">‹</button>
+        </div>
+        <div class="big-num"><span id="mTotal">0</span> <small>ر.س</small></div>
+        <p id="mSub">—</p>
+      </div>
+      <h3 class="sec-title">آخر ٦ شهور</h3>
+      <div id="mBars" class="bars"></div>
+      <h3 class="sec-title">مين صرف كم</h3>
+      <div id="mPeople" class="people"></div>
+      <h3 class="sec-title">مشاوير الشهر</h3>
+      <div id="mTrips"></div>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button data-tab="list" class="active" type="button"><span>📝</span>القائمة</button>
+    <button data-tab="shop" type="button"><span>🛍️</span>السوق</button>
+    <button data-tab="done" type="button"><span>🧾</span>تم الشراء</button>
+    <button data-tab="money" type="button"><span>💰</span>المصاريف</button>
+  </nav>
+</div>
+
+<!-- ================= نوافذ ================= -->
+<div class="modal" id="houseModal" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h3>البيت</h3><button class="icon-btn" data-close type="button">✕</button></div>
+    <label>اسم البيت
+      <div class="row-form"><input id="hmName"><button class="btn" id="hmRename" type="button">حفظ</button></div>
+    </label>
+    <h4>أفراد البيت</h4>
+    <div id="hmMembers" class="members"></div>
+    <form id="addMemberForm" class="row-form">
+      <input id="memberUser" required dir="ltr" placeholder="اسم المستخدم">
+      <button class="btn primary" type="submit">إضافة فرد</button>
+    </form>
+    <p class="hint">اسم المستخدم حقك: <b dir="ltr" id="hmMyUser"></b></p>
+    <p id="hmErr" class="err" hidden></p>
+    <h4>بيوتي</h4>
+    <div id="hmHouses" class="house-list"></div>
+    <form id="hmNewHouse" class="row-form">
+      <input id="hmNewName" required placeholder="بيت جديد">
+      <button class="btn" type="submit">إنشاء</button>
+    </form>
+    <div class="sheet-foot">
+      <button class="btn ghost danger" id="leaveHouse" type="button">مغادرة هذا البيت</button>
+      <button class="btn ghost" data-act="logout" type="button">تسجيل خروج</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="finishModal" hidden>
+  <form class="sheet" id="finishForm">
+    <div class="sheet-head"><h3>إنهاء التسوق</h3><button class="icon-btn" data-close type="button">✕</button></div>
+    <div id="fItems" class="f-items"></div>
+    <label>المحل (اختياري)
+      <input id="fStore" placeholder="مثال: الدانوب">
+    </label>
+    <label>إجمالي الفاتورة (ر.س)
+      <input id="fTotal" type="number" step="0.01" min="0" inputmode="decimal" required>
+    </label>
+    <p class="hint" id="fSumHint"></p>
+    <label class="file-pick">
+      <input id="fReceipt" type="file" accept="image/*" capture="environment">
+      <span>📷 صورة الفاتورة (اختياري)</span>
+    </label>
+    <img id="fPreview" class="preview" hidden alt="معاينة الفاتورة">
+    <p id="fErr" class="err" hidden></p>
+    <button class="btn primary big" type="submit" id="fSave">حفظ المشوار</button>
+  </form>
+</div>
+
+<div class="modal" id="editModal" hidden>
+  <form class="sheet" id="editForm">
+    <div class="sheet-head"><h3>تعديل الصنف</h3><button class="icon-btn" data-close type="button">✕</button></div>
+    <label>الصنف<input id="eName" required></label>
+    <label>الكمية<input id="eQty"></label>
+    <label>ملاحظة<input id="eNote"></label>
+    <div class="prio-pick" id="ePrio">
+      <button type="button" data-p="urgent" class="chip p-urgent">🔴 ضروري</button>
+      <button type="button" data-p="normal" class="chip p-normal">🟡 عادي</button>
+      <button type="button" data-p="low" class="chip p-low">🟢 لو تيسر</button>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn ghost danger" id="eDelete" type="button">حذف</button>
+      <button class="btn primary" type="submit">حفظ</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal" id="receiptModal" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h3>الفاتورة</h3><button class="icon-btn" data-close type="button">✕</button></div>
+    <img id="receiptImg" class="receipt-full" alt="صورة الفاتورة">
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
