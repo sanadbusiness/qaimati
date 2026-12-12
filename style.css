@@ -170,3 +170,19 @@ main{max-width:760px;margin:0 auto;padding:0 14px calc(96px + env(safe-area-inse
 .member .acts{display:flex;gap:6px}
 .member .acts .btn{min-height:36px;padding:6px 12px;font-size:14px}
 .btn.ok{background:var(--green-2);color:#fff}
+
+/* quick add: one line */
+.quick-add{position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:4;display:flex;gap:8px;align-items:center;background:var(--card);border-radius:16px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.12);margin-bottom:6px}
+.quick-add input{border:0;background:transparent;padding:10px 4px;font-size:17px}
+.quick-add input:focus{outline:none}
+.add-btn{width:48px;height:48px;padding:0;font-size:26px;line-height:1;border-radius:12px;flex:none}
+.prio-dot{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);display:grid;place-items:center}
+.prio-dot span{width:18px;height:18px;border-radius:50%;display:block}
+.prio-dot.urgent span{background:var(--urgent)}.prio-dot.normal span{background:var(--normal)}.prio-dot.low span{background:var(--low)}
+/* compact one-line items */
+.item{padding:10px 12px;gap:10px}
+.item-name{font-size:16px}
+.item-line{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.item-line .item-note{font-size:13px;color:var(--muted)}
+.item-by{font-size:12px;color:var(--muted);white-space:nowrap;flex:none}
+.quick-add input::-webkit-calendar-picker-indicator{display:none!important}

@@ -125,22 +125,13 @@
         <button class="btn shop" id="goShop" type="button">🛍️ وضع السوق</button>
       </div>
 
-      <form id="addForm" class="add-card">
-        <div class="add-row">
-          <input id="itemName" required placeholder="وش نحتاج؟ مثال: حليب" autocomplete="off" list="suggestions">
-          <input id="itemQty" placeholder="الكمية" class="qty">
-        </div>
+      <form id="addForm" class="quick-add">
+        <button type="button" id="prioBtn" class="prio-dot normal" title="الأهمية" aria-label="الأهمية: عادي"><span></span></button>
+        <input id="itemName" required placeholder="أضف صنف… (حليب 2، خبز)" autocomplete="off" enterkeyhint="send" list="suggestions">
+        <button class="btn primary add-btn" type="submit" aria-label="إضافة">＋</button>
         <datalist id="suggestions"></datalist>
-        <div class="prio-pick" id="prioPick">
-          <button type="button" data-p="urgent" class="chip p-urgent">🔴 ضروري</button>
-          <button type="button" data-p="normal" class="chip p-normal on">🟡 عادي</button>
-          <button type="button" data-p="low" class="chip p-low">🟢 لو تيسر</button>
-        </div>
-        <div class="add-row">
-          <input id="itemNote" placeholder="ملاحظة (اختياري): النوع، الماركة…">
-          <button class="btn primary" type="submit">إضافة</button>
-        </div>
       </form>
+      <p class="tip" id="prioHint">اضغط الدائرة لتغيير الأهمية: 🟡 عادي</p>
 
       <div id="listWrap"></div>
     </section>

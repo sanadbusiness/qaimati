@@ -479,34 +479,64 @@ const pending = () => S.items.filter((i) => i.status === "pending")
   .sort((a, b) => (PRIO[a.priority]?.o ?? 1) - (PRIO[b.priority]?.o ?? 1) || (a.createdMs || 0) - (b.createdMs || 0));
 const inCart = () => S.items.filter((i) => i.status === "cart").sort((a, b) => (b.boughtMs || 0) - (a.boughtMs || 0));
 
-$$("#prioPick .chip").forEach((c) => c.addEventListener("click", () => {
-  S.newPrio = c.dataset.p;
-  $$("#prioPick .chip").forEach((x) => x.classList.toggle("on", x === c));
-}));
+const PRIO_ORDER = ["normal", "urgent", "low"];
+const PRIO_ICON = { urgent: "🔴", normal: "🟡", low: "🟢" };
+function setNewPrio(p) {
+  S.newPrio = p;
+  const b = $("#prioBtn");
+  b.className = `prio-dot ${p}`;
+  b.setAttribute("aria-label", `الأهمية: ${PRIO[p].t}`);
+  $("#prioHint").textContent = `اضغط الدائرة لتغيير الأهمية: ${PRIO_ICON[p]} ${PRIO[p].t}`;
+}
+$("#prioBtn").addEventListener("click", () => {
+  setNewPrio(PRIO_ORDER[(PRIO_ORDER.indexOf(S.newPrio) + 1) % PRIO_ORDER.length]);
+  $("#itemName").focus();
+});
+
+// "حليب 2" / "2 حليب" / "حليب ×2" / "حليب 1 كيلو" → { name, qty }
+const toLatin = (t) => t.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+function parseItem(raw) {
+  let t = toLatin(raw).replace(/\s+/g, " ").trim();
+  let qty = "";
+  const units = "(?:كيلو|كيلوات|كجم|كغ|غرام|جرام|جم|لتر|لترات|حبة|حبات|حبه|علبة|علب|علبه|كرتون|كراتين|باكيت|بكت|كيس|أكياس|اكياس|ربطة|ربطات|درزن|kg|g|l|ml)";
+  let m = t.match(new RegExp(`^(.*?)\\s*[x×*]?\\s*(\\d+(?:[.,]\\d+)?\\s*${units}?)$`, "i"));
+  if (m && m[1].trim()) { t = m[1].trim(); qty = m[2].trim(); }
+  else if ((m = t.match(new RegExp(`^(\\d+(?:[.,]\\d+)?\\s*${units}?)\\s*[x×*]?\\s+(.+)$`, "i")))) { qty = m[1].trim(); t = m[2].trim(); }
+  return { name: t, qty };
+}
 
 $("#addForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const name = $("#itemName").value.trim(); if (!name) return;
-  const dup = pending().find((i) => i.name.trim() === name);
-  const data = {
-    name, qty: $("#itemQty").value.trim(), note: $("#itemNote").value.trim(), priority: S.newPrio,
-    status: "pending", addedBy: S.user.uid, createdMs: Date.now(), createdAt: serverTimestamp()
-  };
-  $("#itemName").value = ""; $("#itemQty").value = ""; $("#itemNote").value = "";
+  const raw = $("#itemName").value;
+  const parts = raw.split(/[،,\n؛;]+/).map((x) => x.trim()).filter(Boolean);
+  if (!parts.length) return;
+  $("#itemName").value = "";
   $("#itemName").focus();
+  const existing = new Set(pending().map((i) => i.name.trim()));
+  const dups = [];
   try {
-    await addDoc(collection(db, "houses", S.house.id, "items"), data);
-    if (dup) toast(`تنبيه: "${name}" موجود بالقائمة من قبل`);
+    for (const p of parts) {
+      const { name, qty } = parseItem(p);
+      if (!name) continue;
+      if (existing.has(name)) { dups.push(name); continue; }
+      existing.add(name);
+      await addDoc(collection(db, "houses", S.house.id, "items"), {
+        name, qty, note: "", priority: S.newPrio,
+        status: "pending", addedBy: S.user.uid, createdMs: Date.now(), createdAt: serverTimestamp()
+      });
+    }
+    if (dups.length) toast(`موجود بالقائمة من قبل: ${dups.join("، ")}`);
+    else if (parts.length > 1) toast(`انضاف ${parts.length} أصناف`);
   } catch (err) { toast(errText(err)); }
 });
 
 function itemHTML(i) {
   return `<div class="item ${esc(i.priority)}" data-edit="${esc(i.id)}" role="button" tabindex="0">
-    <div class="item-main">
-      <div class="item-name">${esc(i.name)}${i.qty ? `<span class="item-qty">× ${esc(i.qty)}</span>` : ""}</div>
-      ${i.note ? `<div class="item-note">${esc(i.note)}</div>` : ""}
-      <div class="item-meta">أضافه ${esc(memberName(i.addedBy))} · ${ago(i.createdMs)}</div>
-    </div><span aria-hidden="true">✎</span></div>`;
+    <div class="item-main"><div class="item-line">
+      <span class="item-name">${esc(i.name)}</span>${i.qty ? `<span class="item-qty">× ${esc(i.qty)}</span>` : ""}
+      ${i.note ? `<span class="item-note">· ${esc(i.note)}</span>` : ""}
+    </div></div>
+    <span class="item-by">${esc(memberName(i.addedBy))} · ${ago(i.createdMs)}</span></div>`;
 }
 
 function renderList() {
